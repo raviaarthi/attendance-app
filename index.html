@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Class Attendance</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #f2f6ff;
+      color: #172033;
+      font-family: Arial, sans-serif;
+    }
+
+    main {
+      max-width: 480px;
+      margin: 30px auto;
+      padding: 24px;
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 8px 24px #17203318;
+    }
+
+    h1, h2 { text-align: center; }
+
+    button, input[type="text"] {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 12px;
+      margin: 8px 0;
+      border: 1px solid #ccd3e0;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+
+    button {
+      border: 0;
+      background: #2864dc;
+      color: white;
+      cursor: pointer;
+    }
+
+    button.secondary { background: #657187; }
+
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    .hint { color: #566176; font-size: 14px; }
+
+    #photoPreview {
+      display: none;
+      width: 100%;
+      max-height: 260px;
+      object-fit: cover;
+      border-radius: 10px;
+      margin: 12px 0;
+    }
+    #cameraPreview {
+  display: none;
+  width: 100%;
+  max-height: 260px;
+  background: #111;
+  border-radius: 10px;
+  margin: 12px 0;
+}
+
+    .student {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 4px;
+      border-bottom: 1px solid #eee;
+    }
+
+    .student input { width: 20px; height: 20px; }
+
+    .student img {
+      width: 48px;
+      height: 48px;
+      object-fit: cover;
+      border-radius: 50%;
+    }
+
+    .tick {
+      color: #168348;
+      font-size: 72px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section id="home" class="screen active">
+      <h1>Class Attendance</h1>
+      <label for="className">Class name</label>
+      <input id="className" type="text" value="Class 10A">
+      <button id="startButton">Start attendance</button>
+    </section>
+
+    <section id="attendance" class="screen">
+      <h2 id="classTitle">Attendance</h2>
+
+      <label for="groupPhoto">Take or choose a group photo (optional)</label>
+      <input id="groupPhoto" type="file" accept="image/*" capture="environment">
+      <img id="photoPreview" alt="Group photo preview">
+      <p class="hint">Or use the live camera:</p>
+<button id="openCameraButton" type="button">Open live camera</button>
+<video id="cameraPreview" autoplay playsinline></video>
+<canvas id="photoCanvas" hidden></canvas>
+<button id="capturePhotoButton" type="button" disabled>Take photo</button>
+<button id="closeCameraButton" type="button" class="secondary" disabled>
+  Close camera
+</button>
+
+      <p class="hint">Check the students who are present. The photo does not identify them.</p>
+      <h3> <p id="count">Present: 0 | Absent: 5</p></h3>
+      <div id="roster"></div>
+
+      <button id="markButton">Mark selected students present</button>
+      <button id="finishButton" class="secondary">Finish class</button>
+    </section>
+
+    <section id="done" class="screen">
+      <div class="tick">✓</div>
+      <h2>Attendance updated!</h2>
+      <p id="result"></p>
+      <button id="backButton">Back to roster</button>
+      <button id="homeButton" class="secondary">Home</button>
+    </section>
+  </main>
+
+  <script>
+    const students = [
+      { name: "Aysh", photo: "photos/aysh.png" },
+      { name: "Aarthi", photo: "photos/aarthi.png" },
+      { name: "Aruna", photo: "photos/aruna.png" },
+      { name: "Karthika", photo: "photos/karthika.png" },
+      { name: "Keerthana", photo: "photos/keerthana.png" }
+    ];
+
+    const present = new Set();
+    const roster = document.getElementById("roster");
+    const screenIds = ["home", "attendance", "done"];
+
+    function showScreen(id) {
+      screenIds.forEach(screenId => {
+        document.getElementById(screenId).classList.toggle("active", screenId === id);
+      });
+    }
+
+    function drawRoster() {
+      roster.replaceChildren();
+
+      students.forEach(student => {
+        const row = document.createElement("label");
+        row.className = "student";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.value = student.name;
+        checkbox.checked = present.has(student.name);
+        checkbox.disabled = present.has(student.name);
+
+        const image = document.createElement("img");
+        image.src = student.photo;
+        image.alt = student.name + " photo";
+
+        const name = document.createElement("span");
+        name.textContent = present.has(student.name)
+          ? student.name + " — Present"
+          : student.name;
+
+        row.append(checkbox, image, name);
+        roster.appendChild(row);
+      });
+    }
+
+    document.getElementById("startButton").addEventListener("click", () => {
+  present.clear();
+
+  const className = document.getElementById("className").value.trim();
+  document.getElementById("classTitle").textContent =
+    (className || "Class") + " attendance";
+
+  drawRoster();
+  showScreen("attendance");
+});
+
+    document.getElementById("groupPhoto").addEventListener("change", event => {
+      const file = event.target.files[0];
+      const preview = document.getElementById("photoPreview");
+
+      if (file) {
+        preview.src = URL.createObjectURL(file);
+        preview.style.display = "block";
+      }
+    });
+let cameraStream = null;
+
+const cameraPreview = document.getElementById("cameraPreview");
+const photoCanvas = document.getElementById("photoCanvas");
+const photoPreview = document.getElementById("photoPreview");
+const openCameraButton = document.getElementById("openCameraButton");
+const capturePhotoButton = document.getElementById("capturePhotoButton");
+const closeCameraButton = document.getElementById("closeCameraButton");
+
+openCameraButton.addEventListener("click", async () => {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    alert("Open the app at localhost to use the camera. We’ll do that next.");
+    return;
+  }
+
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "environment" } },
+      audio: false
+    });
+
+    cameraPreview.srcObject = cameraStream;
+    await cameraPreview.play();
+    cameraPreview.style.display = "block";
+    capturePhotoButton.disabled = false;
+    closeCameraButton.disabled = false;
+    openCameraButton.disabled = true;
+  } catch (error) {
+    console.error("Could not start camera:", error);
+    alert("Camera did not open. Allow camera permission and close other apps using it.");
+  }
+});
+
+capturePhotoButton.addEventListener("click", () => {
+  if (!cameraPreview.videoWidth) {
+    alert("The camera is still starting. Try again in a moment.");
+    return;
+  }
+
+  photoCanvas.width = cameraPreview.videoWidth;
+  photoCanvas.height = cameraPreview.videoHeight;
+  photoCanvas.getContext("2d").drawImage(
+    cameraPreview, 0, 0, photoCanvas.width, photoCanvas.height
+  );
+
+  photoPreview.src = photoCanvas.toDataURL("image/png");
+  photoPreview.style.display = "block";
+  stopCamera();
+});
+
+function stopCamera() {
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(track => track.stop());
+    cameraStream = null;
+  }
+
+  cameraPreview.srcObject = null;
+  cameraPreview.style.display = "none";
+  capturePhotoButton.disabled = true;
+  closeCameraButton.disabled = true;
+  openCameraButton.disabled = false;
+}
+
+closeCameraButton.addEventListener("click", stopCamera);
+    document.getElementById("markButton").addEventListener("click", () => {
+      const selected = [...roster.querySelectorAll("input:checked:not(:disabled)")]
+        .map(checkbox => checkbox.value);
+
+      if (selected.length === 0) {
+        alert("Check the students who are present first.");
+        return;
+      }
+
+      selected.forEach(name => present.add(name));
+      drawRoster();
+
+      document.getElementById("result").textContent =
+        selected.join(", ") + " marked present. Total: " +
+        present.size + " of " + students.length + ".";
+
+      showScreen("done");
+    });
+
+    document.getElementById("backButton").addEventListener("click", () => {
+      showScreen("attendance");
+    });
+
+    document.getElementById("finishButton").addEventListener("click", () => {
+      document.getElementById("result").textContent =
+        "Class finished: " + present.size + " of " +
+        students.length + " students marked present.";
+      showScreen("done");
+    });
+
+    document.getElementById("homeButton").addEventListener("click", () => {
+      showScreen("home");
+    });
+  </script>
+</body>
+</html>
